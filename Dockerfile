@@ -1,5 +1,5 @@
 # 1. Use the official lightweight Python image
-FROM python:3.11-slim
+FROM python:3.12-slim
 
 # 2. Prevent Python from writing .pyc files and buffer stdout/stderr
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -15,7 +15,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # 5. Copy the configuration file and build/install your app dependencies
-# (This leverages Docker's caching so dependencies don't reinstall unless pyproject.toml changes)
 COPY pyproject.toml /app/
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir . && \
