@@ -340,6 +340,10 @@ def import_statement(
                 file_hash=file_hash,
                 currency=batch_currency,
             )
+            category_rules = sorted(
+                household.category_rules.values_list("match_text", "category_id"),
+                key=lambda rule: (-len(rule[0]), rule[0]),
+            )
             transactions = []
             for item in prepared:
                 rule = _matching_rule(household, item["normalized"], item["category"])
@@ -353,6 +357,14 @@ def import_statement(
                         normalized_description=item["normalized"],
                         reference=item["reference"],
                         category=item["category"],
+                        custom_category_id=next(
+                            (
+                                category_id
+                                for match, category_id in category_rules
+                                if match in item["normalized"]
+                            ),
+                            None,
+                        ),
                         amount_minor=item["amount_minor"],
                         currency=item["currency"],
                         included=rule is None,

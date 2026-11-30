@@ -69,7 +69,40 @@ def test_google_sheets_export_data_contains_only_included_rows(client):
     assert 'data-export-details="Included shop"' in content
     assert 'data-export-amount="20.00"' in content
     assert f'id="transaction-{excluded.id}"' in content
-    assert content.count("data-preserve-scroll") == 2
+    assert content.count("data-preserve-scroll") == 4
+
+
+def test_custom_category_rule_applies_only_on_future_imports(client):
+    upload(
+        client, Partner.A, "july.csv",
+        "Date,Description,Type,Amount\n"
+        "03/07/2026,WOLT BERLIN,Card,-20.00\n"
+        "04/07/2026,WOLT LEIPZIG,Card,-30.00\n",
+    )
+    edited = Transaction.objects.get(description="WOLT BERLIN")
+    response = client.post(
+        reverse("ledger:set_category", args=[edited.pk]),
+        {"new_category": "Restaurants", "remember": "on", "match_text": "  wOlT  "},
+        follow=True,
+    )
+
+    assert response.status_code == 200
+    assert b'data-export-category="Restaurants"' in response.content
+    edited.refresh_from_db()
+    assert edited.category == "Card"
+    assert edited.custom_category.name == "Restaurants"
+    assert Transaction.objects.get(description="WOLT LEIPZIG").custom_category is None
+
+    upload(
+        client, Partner.B, "august.csv",
+        "Date,Description,Type,Amount\n"
+        "03/08/2026,Payment to Wolt Hamburg,Card,-40.00\n"
+        "04/08/2026,Other merchant,Card,-50.00\n",
+    )
+    assert Transaction.objects.get(description="Payment to Wolt Hamburg").custom_category == (
+        edited.custom_category
+    )
+    assert Transaction.objects.get(description="Other merchant").custom_category is None
 
 
 def test_clear_import_deletes_only_that_batch_and_its_transactions(client):

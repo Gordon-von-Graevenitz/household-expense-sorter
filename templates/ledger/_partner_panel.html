@@ -42,7 +42,7 @@
               {% if item.included %}
                 data-export-row
                 data-export-date="{{ item.transaction_date|date:'d.m.Y' }}"
-                data-export-category="{{ item.category }}"
+                data-export-category="{{ item.export_category }}"
                 data-export-details="{{ item.description }}"
                 data-export-amount="{{ item.amount_minor|decimal_minor }}"
               {% else %}
@@ -55,7 +55,31 @@
                 {% if item.reference %}<small class="transaction-reference">{{ item.reference }}</small>{% endif %}
                 {% if item.exclusion_reason %}<small class="exclusion-note">{{ item.exclusion_reason }}</small>{% endif %}
               </td>
-              <td><span class="category-chip">{{ item.category }}</span></td>
+              <td>
+                <details class="category-editor">
+                  <summary><span class="category-chip">{{ item.custom_category|default:"Uncategorised" }}</span></summary>
+                  <form method="post" action="{% url 'ledger:set_category' item.id %}" data-preserve-scroll>
+                    {% csrf_token %}
+                    <label>Category
+                      <select name="category_id">
+                        <option value="">Uncategorised</option>
+                        {% for category in categories %}
+                          <option value="{{ category.id }}"{% if item.custom_category_id == category.id %} selected{% endif %}>{{ category.name }}</option>
+                        {% endfor %}
+                      </select>
+                    </label>
+                    <label>Or create a new category
+                      <input name="new_category" maxlength="100" placeholder="e.g. Restaurants">
+                    </label>
+                    <label><input type="checkbox" name="remember"> Remember for future imports</label>
+                    <label>Merchant name contains
+                      <input name="match_text" maxlength="255" value="{{ item.description }}">
+                    </label>
+                    <button type="submit">Save category</button>
+                  </form>
+                </details>
+                {% if item.category != "Uncategorised" %}<small class="transaction-reference">Statement: {{ item.category }}</small>{% endif %}
+              </td>
               <td class="number nowrap">{{ item.amount_minor|money_minor:item.currency }}</td>
               <td>
                 <details class="row-actions">

@@ -35,6 +35,13 @@ class UploadStatementForm(forms.Form):
         return currency
 
 
+class CategoryForm(forms.Form):
+    category_id = forms.IntegerField(required=False, min_value=1)
+    new_category = forms.CharField(required=False, max_length=100)
+    remember = forms.BooleanField(required=False)
+    match_text = forms.CharField(required=False, max_length=255)
+
+
 class RatioForm(forms.Form):
     partner_a_percent = forms.IntegerField(min_value=0, max_value=100)
 

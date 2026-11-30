@@ -9,13 +9,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
-from .forms import PaymentForm, RatioForm, UploadStatementForm
+from .forms import CategoryForm, PaymentForm, RatioForm, UploadStatementForm
 from .models import ExclusionRule, Household, Partner, Payment, Settlement, Transaction
 from .services import (
     DuplicateImport,
     ImportProblem,
     calculate_settlement,
     import_statement,
+    normalize_merchant,
     round_share,
 )
 
@@ -101,7 +102,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
     if selected_currency not in currencies:
         selected_currency = currencies[0] if currencies else "EUR"
     transactions = month_transactions.filter(currency=selected_currency).select_related(
-        "import_batch", "auto_excluded_by"
+        "import_batch", "auto_excluded_by", "custom_category"
     )
     partner_a_transactions = transactions.filter(partner=Partner.A)
     partner_b_transactions = transactions.filter(partner=Partner.B)
@@ -148,6 +149,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
         "settlement_ratio_a": split // 100,
         "settlement_ratio_b": 100 - split // 100,
         "rules": household.rules.filter(active=True),
+        "categories": list(household.categories.all()),
         "today": timezone.localdate(),
         "ratio_a": split // 100,
         "ratio_b": 100 - split // 100,
@@ -244,6 +246,48 @@ def transaction_action(request: HttpRequest, transaction_id: int) -> HttpRespons
         )
         messages.success(request, f"{item.description} will be excluded from future imports.")
     return redirect(dashboard_url(item.transaction_date.replace(day=1), item.currency))
+
+
+@transaction.atomic
+def set_category(request: HttpRequest, transaction_id: int) -> HttpResponse:
+    if request.method != "POST":
+        return redirect("ledger:dashboard")
+    household = get_household()
+    item = get_object_or_404(household.transactions, pk=transaction_id)
+    destination = dashboard_url(item.transaction_date.replace(day=1), item.currency)
+    form = CategoryForm(request.POST)
+    if not form.is_valid():
+        messages.error(
+            request, " ".join(error for errors in form.errors.values() for error in errors)
+        )
+        return redirect(destination)
+
+    data = form.cleaned_data
+    match = normalize_merchant(data["match_text"]) if data["remember"] else ""
+    if data["remember"] and (not match or match not in item.normalized_description):
+        messages.error(request, "Enter match text that appears in this merchant name.")
+        return redirect(destination)
+    if data["remember"] and not (data["new_category"] or data["category_id"]):
+        messages.error(request, "Choose or create a category to remember.")
+        return redirect(destination)
+
+    if data["new_category"]:
+        category, _ = household.categories.get_or_create(
+            normalized_name=normalize_merchant(data["new_category"]),
+            defaults={"name": data["new_category"]},
+        )
+    elif data["category_id"]:
+        category = get_object_or_404(household.categories, pk=data["category_id"])
+    else:
+        category = None
+    item.custom_category = category
+    item.save(update_fields=["custom_category"])
+    if match:
+        household.category_rules.update_or_create(match_text=match, defaults={"category": category})
+        messages.success(request, f"Saved category and import rule for {data['match_text']}.")
+    else:
+        messages.success(request, "Category updated.")
+    return redirect(destination)
 
 
 @transaction.atomic
