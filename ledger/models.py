@@ -89,6 +89,38 @@ class ImportBatch(models.Model):
         return f"{self.get_partner_display()} — {self.original_filename}"
 
 
+class Category(models.Model):
+    household = models.ForeignKey(Household, on_delete=models.CASCADE, related_name="categories")
+    name = models.CharField(max_length=100)
+    normalized_name = models.CharField(max_length=300)
+
+    class Meta:
+        ordering = ["normalized_name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["household", "normalized_name"], name="unique_household_category"
+            )
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class CategoryRule(models.Model):
+    category = models.ForeignKey(Category, on_delete=models.CASCADE)
+    household = models.ForeignKey(
+        Household, on_delete=models.CASCADE, related_name="category_rules"
+    )
+    match_text = models.CharField(max_length=255)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["household", "match_text"], name="unique_household_category_match"
+            )
+        ]
+
+
 class Transaction(models.Model):
     import_batch = models.ForeignKey(
         ImportBatch, on_delete=models.CASCADE, related_name="transactions"
@@ -100,6 +132,7 @@ class Transaction(models.Model):
     normalized_description = models.CharField(max_length=255)
     reference = models.CharField(max_length=500, blank=True)
     category = models.CharField(max_length=100, default="Uncategorised")
+    custom_category = models.ForeignKey(Category, null=True, blank=True, on_delete=models.SET_NULL)
     amount_minor = models.PositiveBigIntegerField()
     currency = models.CharField(max_length=3)
     included = models.BooleanField(default=True)
@@ -135,6 +168,10 @@ class Transaction(models.Model):
 
     def __str__(self):
         return f"{self.transaction_date}: {self.description}"
+
+    @property
+    def export_category(self):
+        return self.custom_category.name if self.custom_category else self.category
 
 
 class Settlement(models.Model):

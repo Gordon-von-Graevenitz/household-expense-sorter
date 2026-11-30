@@ -84,6 +84,12 @@ h2 { font-size: 22px; letter-spacing: -.025em; }
 .nowrap { white-space: nowrap; }
 .merchant { display: block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .category-chip { display: inline-block; max-width: 130px; overflow: hidden; text-overflow: ellipsis; padding: 4px 7px; border-radius: 99px; white-space: nowrap; color: var(--muted); background: light-dark(#efefe8, #323732); }
+.category-editor summary { cursor: pointer; white-space: nowrap; }
+.category-editor .category-chip { vertical-align: middle; }
+.category-editor form { display: grid; gap: 8px; min-width: 170px; margin-top: 8px; }
+.category-editor label { display: block; }
+.category-editor select,
+.category-editor input:not([type="checkbox"]) { display: block; width: 100%; margin-top: 3px; }
 .excluded-row { opacity: .52; }
 .excluded-row .merchant, .excluded-row .number { text-decoration: line-through; }
 .exclusion-note { display: block; max-width: 190px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
