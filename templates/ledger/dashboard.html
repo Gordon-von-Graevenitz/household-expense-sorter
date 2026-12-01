@@ -10,7 +10,7 @@
     </a>
     <form class="period-picker" method="get">
       <label class="sr-only" for="month-picker">Settlement month</label>
-      <input id="month-picker" name="month" type="month" value="{{ month_value }}">
+      <input id="month-picker" name="month" type="month" value="{{ month_value }}" required>
       {% if currencies %}
         <label class="sr-only" for="currency-picker">Currency</label>
         <select id="currency-picker" name="currency">
@@ -18,8 +18,10 @@
             <option value="{{ available_currency }}" {% if available_currency == currency %}selected{% endif %}>{{ available_currency }}</option>
           {% endfor %}
         </select>
+      {% else %}
+        <input type="hidden" name="currency" value="{{ currency }}">
       {% endif %}
-      <button class="button button-quiet" type="submit">View</button>
+      <noscript><button class="button button-quiet" type="submit">Load month</button></noscript>
     </form>
     <div class="household-label">
       <span class="stacked-avatars" aria-hidden="true"><span class="avatar avatar-a">A</span><span class="avatar avatar-b">B</span></span>
@@ -49,8 +51,8 @@
 
     <section id="review-panel" role="tabpanel" aria-labelledby="review-tab">
       <div class="partner-grid">
-        {% include "ledger/_partner_panel.html" with partner="A" partner_name=household.partner_a_name transactions=partner_a_transactions batch=partner_a_batch tone="a" %}
-        {% include "ledger/_partner_panel.html" with partner="B" partner_name=household.partner_b_name transactions=partner_b_transactions batch=partner_b_batch tone="b" %}
+        {% include "ledger/_partner_panel.html" with partner="A" partner_name=household|partner_name:"A" transactions=partner_a_transactions batch=partner_a_batch tone="a" %}
+        {% include "ledger/_partner_panel.html" with partner="B" partner_name=household|partner_name:"B" transactions=partner_b_transactions batch=partner_b_batch tone="b" %}
       </div>
 
       <section class="calculation-bar">
@@ -82,8 +84,8 @@
     <section id="settlement-panel" role="tabpanel" aria-labelledby="settlement-tab" hidden>
       <div class="summary-grid">
         <article class="summary-card"><span>Shared expenses</span><strong>{{ summary.total|money_minor:currency }}</strong></article>
-        <article class="summary-card"><span>{{ household.partner_a_name }} paid</span><strong>{{ summary.paid_a|money_minor:currency }}</strong><small>Responsibility {{ summary.responsibility_a|money_minor:currency }}</small></article>
-        <article class="summary-card"><span>{{ household.partner_b_name }} paid</span><strong>{{ summary.paid_b|money_minor:currency }}</strong><small>Responsibility {{ summary.responsibility_b|money_minor:currency }}</small></article>
+        <article class="summary-card"><span>{{ household|partner_name:"A" }} paid</span><strong>{{ summary.paid_a|money_minor:currency }}</strong><small>Responsibility {{ summary.responsibility_a|money_minor:currency }}</small></article>
+        <article class="summary-card"><span>{{ household|partner_name:"B" }} paid</span><strong>{{ summary.paid_b|money_minor:currency }}</strong><small>Responsibility {{ summary.responsibility_b|money_minor:currency }}</small></article>
       </div>
 
       <section class="settlement-card">
