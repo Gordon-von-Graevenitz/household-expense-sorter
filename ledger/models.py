@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
@@ -24,6 +25,25 @@ class Household(models.Model):
 
     def partner_name(self, partner):
         return self.partner_a_name if partner == Partner.A else self.partner_b_name
+
+
+class HouseholdMembership(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    household = models.ForeignKey(Household, on_delete=models.CASCADE, related_name="memberships")
+    partner = models.CharField(max_length=1, choices=Partner.choices)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["household", "partner"], name="unique_household_partner"
+            ),
+        ]
+
+
+class HouseholdInvitation(models.Model):
+    household = models.OneToOneField(Household, on_delete=models.CASCADE)
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    expires_at = models.DateTimeField()
 
 
 class MonthlySplit(models.Model):

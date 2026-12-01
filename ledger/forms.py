@@ -1,8 +1,9 @@
 from pathlib import Path
 
 from django import forms
+from django.contrib.auth import get_user_model
 
-from .models import Partner
+from .models import Household, Partner
 
 
 class UploadStatementForm(forms.Form):
@@ -51,3 +52,20 @@ class PaymentForm(forms.Form):
     amount_minor = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
     payer = forms.ChoiceField(choices=Partner.choices, widget=forms.HiddenInput)
     note = forms.CharField(max_length=255, required=False)
+
+
+class HouseholdForm(forms.ModelForm):
+    class Meta:
+        model = Household
+        fields = ["name"]
+
+
+class InvitationForm(forms.Form):
+    username = forms.CharField(max_length=150)
+
+    def clean_username(self):
+        username = self.cleaned_data["username"]
+        user = get_user_model().objects.filter(username=username, is_active=True).first()
+        if user is None:
+            raise forms.ValidationError("Enter the username of an active account.")
+        return user

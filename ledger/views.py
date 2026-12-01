@@ -1,16 +1,37 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
+from functools import wraps
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
 
-from .forms import CategoryForm, PaymentForm, RatioForm, UploadStatementForm
-from .models import ExclusionRule, Household, Partner, Payment, Settlement, Transaction
+from .forms import (
+    CategoryForm,
+    HouseholdForm,
+    InvitationForm,
+    PaymentForm,
+    RatioForm,
+    UploadStatementForm,
+)
+from .models import (
+    ExclusionRule,
+    Household,
+    HouseholdInvitation,
+    HouseholdMembership,
+    Partner,
+    Payment,
+    Settlement,
+    Transaction,
+)
 from .services import (
     DuplicateImport,
     ImportProblem,
@@ -48,16 +69,86 @@ def outstanding_payment(summary, payments) -> tuple[str, int]:
     return (Partner.A if balance > 0 else Partner.B, abs(balance))
 
 
-def get_household() -> Household:
-    household, _ = Household.objects.get_or_create(
-        pk=1,
-        defaults={
-            "name": "Our household",
-            "partner_a_name": "Partner A",
-            "partner_b_name": "Partner B",
-        },
+def household_required(view):
+    @never_cache
+    @login_required
+    @wraps(view)
+    def protected(request, *args, **kwargs):
+        membership = (
+            HouseholdMembership.objects.select_related("household")
+            .filter(user=request.user)
+            .first()
+        )
+        if membership is None:
+            return redirect("ledger:onboarding")
+        return view(request, membership.household, *args, **kwargs)
+
+    return protected
+
+
+@never_cache
+@login_required
+def onboarding(request):
+    form = HouseholdForm(request.POST if request.method == "POST" else None)
+    with transaction.atomic():
+        user = get_user_model().objects.select_for_update().get(pk=request.user.pk)
+        if HouseholdMembership.objects.filter(user=user).exists():
+            return redirect("ledger:dashboard")
+        if request.method == "POST" and form.is_valid():
+            household = form.save()
+            HouseholdMembership.objects.create(user=user, household=household, partner=Partner.A)
+            return redirect("ledger:dashboard")
+    invitations = HouseholdInvitation.objects.filter(
+        recipient=request.user, expires_at__gt=timezone.now()
+    ).select_related("household")
+    return render(request, "ledger/onboarding.html", {"form": form, "invitations": invitations})
+
+
+@household_required
+def invite_partner(request, household):
+    get_object_or_404(household.memberships, user=request.user, partner=Partner.A)
+    form = InvitationForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            household = Household.objects.select_for_update().get(pk=household.pk)
+            recipient = form.cleaned_data["username"]
+            if household.memberships.filter(partner=Partner.B).exists():
+                form.add_error(None, "This household already has a partner.")
+            elif HouseholdMembership.objects.filter(user=recipient).exists():
+                form.add_error("username", "This account is already in a household.")
+            else:
+                HouseholdInvitation.objects.update_or_create(
+                    household=household,
+                    defaults={
+                        "recipient": recipient,
+                        "expires_at": timezone.now() + timedelta(days=7),
+                    },
+                )
+                messages.success(
+                    request, "Your partner can accept the invitation after signing in."
+                )
+                return redirect("ledger:dashboard")
+    return render(request, "ledger/invite.html", {"form": form})
+
+
+@never_cache
+@login_required
+@require_POST
+@transaction.atomic
+def accept_invitation(request, household_id):
+    user = get_user_model().objects.select_for_update().get(pk=request.user.pk)
+    if HouseholdMembership.objects.filter(user=user).exists():
+        return redirect("ledger:dashboard")
+    household = get_object_or_404(Household.objects.select_for_update(), pk=household_id)
+    invitation = get_object_or_404(
+        HouseholdInvitation, household=household, recipient=user, expires_at__gt=timezone.now()
     )
-    return household
+    if household.memberships.filter(partner=Partner.B).exists():
+        messages.error(request, "This household already has a partner.")
+        return redirect("ledger:onboarding")
+    HouseholdMembership.objects.create(user=user, household=household, partner=Partner.B)
+    invitation.delete()
+    return redirect("ledger:dashboard")
 
 
 def parse_month(value: str | None) -> date:
@@ -86,8 +177,8 @@ def dashboard_url(month: date, currency: str) -> str:
     return f"{reverse('ledger:dashboard')}?month={month:%Y-%m}&currency={currency}"
 
 
-def dashboard(request: HttpRequest) -> HttpResponse:
-    household = get_household()
+@household_required
+def dashboard(request: HttpRequest, household: Household) -> HttpResponse:
     month = parse_month(request.GET.get("month"))
     end = next_month(month)
     month_transactions = household.transactions.filter(
@@ -134,6 +225,8 @@ def dashboard(request: HttpRequest) -> HttpResponse:
 
     context = {
         "household": household,
+        "can_invite": household.memberships.filter(user=request.user, partner=Partner.A).exists()
+        and not household.memberships.filter(partner=Partner.B).exists(),
         "month": month,
         "month_value": month.strftime("%Y-%m"),
         "month_label": month.strftime("%B %Y"),
@@ -158,10 +251,10 @@ def dashboard(request: HttpRequest) -> HttpResponse:
     return render(request, "ledger/dashboard.html", context)
 
 
-def upload_statement_view(request: HttpRequest) -> HttpResponse:
+@household_required
+def upload_statement_view(request: HttpRequest, household: Household) -> HttpResponse:
     if request.method != "POST":
         return redirect("ledger:dashboard")
-    household = get_household()
     form = UploadStatementForm(request.POST, request.FILES)
     if not form.is_valid():
         messages.error(
@@ -199,10 +292,10 @@ def upload_statement_view(request: HttpRequest) -> HttpResponse:
     return redirect(dashboard_url(result.first_date.replace(day=1), result.batch.currency))
 
 
-def delete_import(request: HttpRequest, batch_id: int) -> HttpResponse:
+@household_required
+def delete_import(request: HttpRequest, household: Household, batch_id: int) -> HttpResponse:
     if request.method != "POST":
         return redirect("ledger:dashboard")
-    household = get_household()
     batch = get_object_or_404(household.imports, pk=batch_id)
     month = parse_month(request.POST.get("month"))
     currency = request.POST.get("currency", batch.currency).upper()
@@ -216,10 +309,12 @@ def delete_import(request: HttpRequest, batch_id: int) -> HttpResponse:
     return redirect(dashboard_url(month, currency))
 
 
-def transaction_action(request: HttpRequest, transaction_id: int) -> HttpResponse:
+@household_required
+def transaction_action(
+    request: HttpRequest, household: Household, transaction_id: int
+) -> HttpResponse:
     if request.method != "POST":
         return redirect("ledger:dashboard")
-    household = get_household()
     item = get_object_or_404(Transaction, pk=transaction_id, household=household)
     action = request.POST.get("action")
     if action == "include":
@@ -248,11 +343,11 @@ def transaction_action(request: HttpRequest, transaction_id: int) -> HttpRespons
     return redirect(dashboard_url(item.transaction_date.replace(day=1), item.currency))
 
 
+@household_required
 @transaction.atomic
-def set_category(request: HttpRequest, transaction_id: int) -> HttpResponse:
+def set_category(request: HttpRequest, household: Household, transaction_id: int) -> HttpResponse:
     if request.method != "POST":
         return redirect("ledger:dashboard")
-    household = get_household()
     item = get_object_or_404(household.transactions, pk=transaction_id)
     destination = dashboard_url(item.transaction_date.replace(day=1), item.currency)
     form = CategoryForm(request.POST)
@@ -290,11 +385,11 @@ def set_category(request: HttpRequest, transaction_id: int) -> HttpResponse:
     return redirect(destination)
 
 
+@household_required
 @transaction.atomic
-def update_ratio(request: HttpRequest) -> HttpResponse:
+def update_ratio(request: HttpRequest, household: Household) -> HttpResponse:
     if request.method != "POST":
         return redirect("ledger:dashboard")
-    household = get_household()
     form = RatioForm(request.POST)
     month = parse_month(request.POST.get("month"))
     currency = request.POST.get("currency", "EUR").upper()
@@ -312,11 +407,11 @@ def update_ratio(request: HttpRequest) -> HttpResponse:
     return redirect(dashboard_url(month, currency))
 
 
+@household_required
 @transaction.atomic
-def record_payment(request: HttpRequest) -> HttpResponse:
+def record_payment(request: HttpRequest, household: Household) -> HttpResponse:
     if request.method != "POST":
         return redirect("ledger:dashboard")
-    household = get_household()
     household = Household.objects.select_for_update().get(pk=household.pk)
     month = parse_month(request.POST.get("month"))
     currency = request.POST.get("currency", "EUR").upper()
@@ -369,10 +464,10 @@ def record_payment(request: HttpRequest) -> HttpResponse:
     return redirect(dashboard_url(month, currency))
 
 
-def disable_rule(request: HttpRequest, rule_id: int) -> HttpResponse:
+@household_required
+def disable_rule(request: HttpRequest, household: Household, rule_id: int) -> HttpResponse:
     if request.method != "POST":
         return redirect("ledger:dashboard")
-    household = get_household()
     rule = get_object_or_404(ExclusionRule, pk=rule_id, household=household)
     rule.active = False
     rule.save(update_fields=["active"])

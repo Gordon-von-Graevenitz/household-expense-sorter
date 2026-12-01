@@ -5,6 +5,13 @@ from . import views
 app_name = "ledger"
 
 urlpatterns = [
+    path("household/setup/", views.onboarding, name="onboarding"),
+    path("household/invite/", views.invite_partner, name="invite_partner"),
+    path(
+        "household/invitations/<int:household_id>/accept/",
+        views.accept_invitation,
+        name="accept_invitation",
+    ),
     path("", views.dashboard, name="dashboard"),
     path("upload/", views.upload_statement_view, name="upload"),
     path("imports/<int:batch_id>/delete/", views.delete_import, name="delete_import"),

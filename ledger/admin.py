@@ -1,6 +1,14 @@
 from django.contrib import admin
 
-from .models import ExclusionRule, Household, ImportBatch, Payment, Settlement, Transaction
+from .models import (
+    ExclusionRule,
+    Household,
+    HouseholdMembership,
+    ImportBatch,
+    Payment,
+    Settlement,
+    Transaction,
+)
 
 
 @admin.register(Household)
@@ -20,6 +28,11 @@ class TransactionAdmin(admin.ModelAdmin):
     )
     list_filter = ("partner", "currency", "included", "category")
     search_fields = ("description", "normalized_description", "reference")
+
+
+@admin.register(HouseholdMembership)
+class HouseholdMembershipAdmin(admin.ModelAdmin):
+    list_display = ("user", "household", "partner")
 
 
 admin.site.register(ImportBatch)
