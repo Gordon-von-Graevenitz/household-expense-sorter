@@ -2,9 +2,26 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
-from ledger.models import ExclusionRule, Household, ImportBatch, Partner, Payment, Transaction
+from ledger.models import (
+    ExclusionRule,
+    Household,
+    HouseholdMembership,
+    ImportBatch,
+    Partner,
+    Payment,
+    Transaction,
+)
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def signed_in_household(client, django_user_model):
+    user = django_user_model.objects.create_user(username="owner")
+    HouseholdMembership.objects.create(
+        user=user, household=Household.objects.create(), partner=Partner.A
+    )
+    client.force_login(user)
 
 
 def upload(client, partner, filename, rows):
@@ -74,7 +91,9 @@ def test_google_sheets_export_data_contains_only_included_rows(client):
 
 def test_custom_category_rule_applies_only_on_future_imports(client):
     upload(
-        client, Partner.A, "july.csv",
+        client,
+        Partner.A,
+        "july.csv",
         "Date,Description,Type,Amount\n"
         "03/07/2026,WOLT BERLIN,Card,-20.00\n"
         "04/07/2026,WOLT LEIPZIG,Card,-30.00\n",
@@ -94,7 +113,9 @@ def test_custom_category_rule_applies_only_on_future_imports(client):
     assert Transaction.objects.get(description="WOLT LEIPZIG").custom_category is None
 
     upload(
-        client, Partner.B, "august.csv",
+        client,
+        Partner.B,
+        "august.csv",
         "Date,Description,Type,Amount\n"
         "03/08/2026,Payment to Wolt Hamburg,Card,-40.00\n"
         "04/08/2026,Other merchant,Card,-50.00\n",
@@ -200,7 +221,7 @@ def test_record_payment_closes_outstanding_settlement(client):
 
 
 def test_ratio_update_is_stored_as_basis_points(client):
-    household = Household.objects.create(pk=1)
+    household = Household.objects.get()
 
     response = client.post(
         reverse("ledger:update_ratio"),

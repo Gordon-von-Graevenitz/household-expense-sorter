@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="main-content">
+  {% include "ledger/_sign_out.html" %}
+  {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+  {% if invitations %}
+    <h1>Join a household</h1>
+    {% for invitation in invitations %}
+      <form method="post" action="{% url 'ledger:accept_invitation' invitation.household_id %}">
+        {% csrf_token %}
+        <button class="button" type="submit">Join {{ invitation.household.name }}</button>
+      </form>
+    {% endfor %}
+    <h2>Create a household</h2>
+  {% else %}
+    <h1>Create a household</h1>
+    <p>If your partner has a household, ask them to invite your username, {{ user.username }}.</p>
+  {% endif %}
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button class="button" type="submit">Create household</button>
+  </form>
+</main>
+{% endblock %}

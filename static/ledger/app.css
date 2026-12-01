@@ -169,7 +169,7 @@ h2 { font-size: 22px; letter-spacing: -.025em; }
 
 @media (max-width: 680px) {
   .topbar { padding: 13px 16px; }
-  .household-label > span:last-child { display: none; }
+  .household-label > .household-name { display: none; }
   .period-picker { flex-wrap: wrap; }
   .period-picker input { min-width: 160px; }
   .main-content { padding: 22px 14px 32px; }

@@ -23,7 +23,9 @@
     </form>
     <div class="household-label">
       <span class="stacked-avatars" aria-hidden="true"><span class="avatar avatar-a">A</span><span class="avatar avatar-b">B</span></span>
-      <span>{{ household.name }}</span>
+      <span class="household-name">{{ household.name }}</span>
+      {% if can_invite %}<a href="{% url 'ledger:invite_partner' %}">Invite partner</a>{% endif %}
+      {% include "ledger/_sign_out.html" %}
     </div>
   </header>
 

@@ -111,3 +111,19 @@ merchant exclusion rules, while the payment reference is retained as transaction
 When automatic expense-sign detection sees negative values, it treats negative values as expenses
 and skips positive income. The upload panel lets the user override this for banks that export
 expenses as positive values.
+
+### Sign-in and household setup
+
+Create an individual account for each partner through Django admin. A regular
+account does not need staff permissions. After signing in, the first partner
+creates a household and uses **Invite partner** with the second account's exact
+username. The second partner signs in and accepts on the setup page. The
+invitation expires after seven days and can only be accepted by that account.
+
+For an existing deployment, back up the database and apply the migrations.
+The migration preserves existing ledger rows. To restore access to an existing
+ledger, use Django admin to add a **Household membership** linking the intended
+owner to the existing household in the **Partner A** slot before they create a
+household on the setup page. The owner can then invite Partner B. If the owner
+already belongs to another household, resolve that membership explicitly before
+assigning the existing ledger.

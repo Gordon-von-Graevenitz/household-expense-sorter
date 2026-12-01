@@ -94,6 +94,10 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "ledger:dashboard"
+LOGOUT_REDIRECT_URL = "login"
+
 LANGUAGE_CODE = "en-gb"
 TIME_ZONE = os.getenv("DJANGO_TIME_ZONE", "Europe/Berlin")
 USE_I18N = True

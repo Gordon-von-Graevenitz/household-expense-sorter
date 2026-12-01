@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="main-content">
+  <a href="{% url 'ledger:dashboard' %}">Back to ledger</a>
+  <h1>Invite your partner</h1>
+  <p>Enter your partner's exact username. They can accept after signing in. The invitation expires in seven days.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button class="button" type="submit">Invite partner</button>
+  </form>
+</main>
+{% endblock %}

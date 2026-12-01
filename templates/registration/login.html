@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="main-content">
+  <h1>Sign in to Household Split</h1>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="button" type="submit">Sign in</button>
+  </form>
+</main>
+{% endblock %}
