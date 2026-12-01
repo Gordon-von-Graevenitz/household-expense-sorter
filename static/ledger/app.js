@@ -1,4 +1,16 @@
 document.addEventListener("DOMContentLoaded", () => {
+  const periodPicker = document.querySelector(".period-picker");
+  const monthPicker = document.querySelector("#month-picker");
+  const submitPeriod = () => {
+    if (/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(monthPicker.value)) {
+      periodPicker.requestSubmit();
+    }
+  };
+  if (periodPicker && monthPicker) {
+    monthPicker.addEventListener("change", submitPeriod);
+    document.querySelector("#currency-picker")?.addEventListener("change", submitPeriod);
+  }
+
   const transactionScrollKey = "household-split:transaction-scroll";
   const savedTransactionScroll = sessionStorage.getItem(transactionScrollKey);
   if (savedTransactionScroll) {

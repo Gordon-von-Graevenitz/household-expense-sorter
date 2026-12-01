@@ -2,6 +2,7 @@ from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
+from django.utils.functional import cached_property
 
 
 class Partner(models.TextChoices):
@@ -23,8 +24,16 @@ class Household(models.Model):
     def __str__(self):
         return self.name
 
+    @cached_property
+    def member_names(self):
+        return {
+            membership.partner: membership.user.get_full_name()
+            for membership in self.memberships.select_related("user")
+        }
+
     def partner_name(self, partner):
-        return self.partner_a_name if partner == Partner.A else self.partner_b_name
+        fallback = self.partner_a_name if partner == Partner.A else self.partner_b_name
+        return self.member_names.get(partner) or fallback
 
 
 class HouseholdMembership(models.Model):
