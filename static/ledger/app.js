@@ -11,6 +11,32 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelector("#currency-picker")?.addEventListener("change", submitPeriod);
   }
 
+  document.querySelectorAll("[data-excluded-toggle]").forEach((button) => {
+    const table = document.getElementById(button.dataset.excludedToggle);
+    if (!table) return;
+    const excluded = [...table.querySelectorAll("[data-transaction-row].excluded-row")];
+    const included = table.querySelectorAll("[data-export-row]");
+    const empty = table.querySelector("[data-excluded-empty]");
+    const key = `household-split:excluded:${button.dataset.visibilityScope}:${table.id}`;
+    let hideExcluded = false;
+    try { hideExcluded = sessionStorage.getItem(key) === "true"; } catch (_error) { /* optional storage */ }
+    const update = () => {
+      excluded.forEach((row) => { row.hidden = hideExcluded; });
+      if (empty) empty.hidden = !(hideExcluded && excluded.length && !included.length);
+      const label = `${hideExcluded ? "Show" : "Hide"} excluded`;
+      button.textContent = `${label} (${excluded.length})`;
+      button.setAttribute("aria-label", `${label} transactions for ${button.dataset.partnerName} (${excluded.length})`);
+      button.disabled = excluded.length === 0;
+      button.hidden = false;
+    };
+    button.addEventListener("click", () => {
+      hideExcluded = !hideExcluded;
+      try { sessionStorage.setItem(key, String(hideExcluded)); } catch (_error) { /* optional storage */ }
+      update();
+    });
+    update();
+  });
+
   const transactionScrollKey = "household-split:transaction-scroll";
   const savedTransactionScroll = sessionStorage.getItem(transactionScrollKey);
   if (savedTransactionScroll) {
@@ -19,7 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const saved = JSON.parse(savedTransactionScroll);
       requestAnimationFrame(() => requestAnimationFrame(() => {
         const row = document.getElementById(saved.rowId);
-        if (row && Number.isFinite(saved.rowTop)) {
+        if (row && !row.hidden && Number.isFinite(saved.rowTop)) {
           window.scrollBy(0, row.getBoundingClientRect().top - saved.rowTop);
         } else if (Number.isFinite(saved.scrollY)) {
           window.scrollTo(0, saved.scrollY);
