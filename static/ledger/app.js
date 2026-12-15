@@ -11,18 +11,68 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelector("#currency-picker")?.addEventListener("change", submitPeriod);
   }
 
+  const exportRowsByTable = new Map();
   document.querySelectorAll("[data-excluded-toggle]").forEach((button) => {
     const table = document.getElementById(button.dataset.excludedToggle);
     if (!table) return;
     const excluded = [...table.querySelectorAll("[data-transaction-row].excluded-row")];
     const included = table.querySelectorAll("[data-export-row]");
+    exportRowsByTable.set(table.id, [...included]);
     const empty = table.querySelector("[data-excluded-empty]");
+    const filters = document.querySelector(`[data-transaction-filters="${table.id}"]`);
+    const rows = filters ? [...table.querySelectorAll("[data-transaction-row]")] : [];
+    const excludedSet = new Set(excluded);
+    const controls = filters ? [...filters.querySelectorAll("[data-filter]")] : [];
+    const defaults = { search: "", category: "all", sort: "date-asc", dateFrom: "", dateTo: "", amountFrom: "", amountTo: "" };
+    const stateKey = `household-split:filters:${button.dataset.visibilityScope}:${table.id}`;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(stateKey) || "{}");
+      controls.forEach((control) => {
+        const name = control.dataset.filter;
+        control.value = typeof saved?.[name] === "string" ? saved[name] : defaults[name];
+        if (control.tagName === "SELECT" && !control.value) control.value = defaults[name];
+      });
+    } catch (_error) { /* optional storage */ }
+    if (filters && controls.some((control) => ["dateFrom", "dateTo", "amountFrom", "amountTo"].includes(control.dataset.filter) && control.value)) {
+      filters.querySelector(".filter-ranges").open = true;
+    }
     const key = `household-split:excluded:${button.dataset.visibilityScope}:${table.id}`;
     let hideExcluded = false;
     try { hideExcluded = sessionStorage.getItem(key) === "true"; } catch (_error) { /* optional storage */ }
     const update = () => {
       excluded.forEach((row) => { row.hidden = hideExcluded; });
       if (empty) empty.hidden = !(hideExcluded && excluded.length && !included.length);
+      if (filters) {
+        const state = Object.fromEntries(controls.map(control => [control.dataset.filter, control.value]));
+        const search = state.search.trim().toLocaleLowerCase();
+        const min = state.amountFrom === "" ? -Infinity : Math.round(Number(state.amountFrom) * 100);
+        const max = state.amountTo === "" ? Infinity : Math.round(Number(state.amountTo) * 100);
+        let visible = 0;
+        rows.forEach((row) => {
+          const data = row.dataset;
+          row.hidden = (hideExcluded && excludedSet.has(row))
+            || !data.merchant.toLocaleLowerCase().includes(search)
+            || (state.category !== "all" && data.category !== state.category)
+            || (state.dateFrom !== "" && data.date < state.dateFrom)
+            || (state.dateTo !== "" && data.date > state.dateTo)
+            || Number(data.amount) < min || Number(data.amount) > max;
+          if (!row.hidden) visible++;
+        });
+        const [column, direction] = state.sort.split("-");
+        const field = column === "category" ? "categoryName" : column;
+        const sorted = [...rows].sort((a, b) => {
+          const result = field === "amount" ? Number(a.dataset.amount) - Number(b.dataset.amount)
+            : a.dataset[field].localeCompare(b.dataset[field], undefined, { sensitivity: "base" });
+          return direction === "desc" ? -result : result;
+        });
+        // Use the initial row order for tie-breaking and preserve export order separately.
+        const emptyRow = table.querySelector("[data-filter-empty]");
+        sorted.forEach(row => emptyRow.parentNode.insertBefore(row, empty));
+        const isAllExcluded = hideExcluded && excluded.length > 0 && !included.length;
+        emptyRow.hidden = visible > 0 || !rows.length || isAllExcluded;
+        filters.querySelector("[data-filter-count]").textContent = `${visible} of ${rows.length} transactions`;
+        try { sessionStorage.setItem(stateKey, JSON.stringify(state)); } catch (_error) { /* optional storage */ }
+      }
       const label = `${hideExcluded ? "Show" : "Hide"} excluded`;
       button.textContent = `${label} (${excluded.length})`;
       button.setAttribute("aria-label", `${label} transactions for ${button.dataset.partnerName} (${excluded.length})`);
@@ -34,6 +84,14 @@ document.addEventListener("DOMContentLoaded", () => {
       try { sessionStorage.setItem(key, String(hideExcluded)); } catch (_error) { /* optional storage */ }
       update();
     });
+    if (filters) {
+      controls.forEach(control => control.addEventListener("input", update));
+      filters.querySelector("[data-reset-filters]").addEventListener("click", () => {
+        controls.forEach(control => { control.value = defaults[control.dataset.filter]; });
+        update();
+      });
+      filters.hidden = false;
+    }
     update();
   });
 
@@ -84,6 +142,19 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  document.addEventListener("click", (event) => {
+    document.querySelectorAll(".row-actions[open]").forEach((menu) => {
+      if (!menu.contains(event.target)) menu.open = false;
+    });
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    document.querySelectorAll(".row-actions[open]").forEach((menu) => {
+      menu.open = false;
+      if (menu.contains(event.target)) menu.querySelector("summary")?.focus();
+    });
+  });
+
   document.querySelectorAll("form[data-confirm]").forEach((form) => {
     form.addEventListener("submit", (event) => {
       if (!window.confirm(form.dataset.confirm)) event.preventDefault();
@@ -124,7 +195,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-copy-table]").forEach((button) => {
     button.addEventListener("click", async () => {
       const table = document.getElementById(button.dataset.copyTable);
-      const rows = [...(table?.querySelectorAll("[data-export-row]") ?? [])];
+      const rows = exportRowsByTable.get(table?.id) ?? [...(table?.querySelectorAll("[data-export-row]") ?? [])];
       const status = button.closest(".copy-sheets-control")?.querySelector(".copy-sheets-status");
 
       if (!rows.length) {
