@@ -1,4 +1,4 @@
-{% load money %}
+{% load money l10n %}
 <section class="partner-panel" aria-labelledby="partner-{{ partner }}-title">
   <header class="partner-header">
     <div class="partner-identity">
@@ -35,6 +35,31 @@
         <button class="clear-import-button" type="submit">Clear import</button>
       </form>
     </div>
+    <div class="transaction-filters" hidden data-transaction-filters="partner-{{ partner }}-transactions"
+         role="group" aria-label="Filter and sort {{ partner_name }}'s transactions">
+      <label>Search merchant<input type="search" data-filter="search" placeholder="e.g. Wolt"></label>
+      <label>Category<select data-filter="category">
+        <option value="all">All categories</option>
+        <option value="none">Uncategorised</option>
+        {% for category in categories %}<option value="{{ category.id }}">{{ category.name }}</option>{% endfor %}
+      </select></label>
+      <label>Sort by<select data-filter="sort">
+        <option value="date-asc">Date ↑</option><option value="date-desc">Date ↓</option>
+        <option value="merchant-asc">Merchant A–Z</option><option value="merchant-desc">Merchant Z–A</option>
+        <option value="category-asc">Category A–Z</option><option value="category-desc">Category Z–A</option>
+        <option value="amount-asc">Amount low–high</option><option value="amount-desc">Amount high–low</option>
+      </select></label>
+      <details class="filter-ranges">
+        <summary>More filters</summary>
+        <div class="filter-range-fields">
+          <label>From date<input type="date" data-filter="dateFrom"></label>
+          <label>To date<input type="date" data-filter="dateTo"></label>
+          <label>Min amount ({{ currency }})<input type="number" step="0.01" data-filter="amountFrom"></label>
+          <label>Max amount ({{ currency }})<input type="number" step="0.01" data-filter="amountTo"></label>
+        </div>
+      </details>
+      <div class="filter-footer"><span data-filter-count role="status" aria-live="polite"></span><button type="button" data-reset-filters>Reset filters</button></div>
+    </div>
     <div class="transaction-scroll">
       <table class="transaction-table" id="partner-{{ partner }}-transactions">
         <thead>
@@ -45,6 +70,11 @@
             <tr
               id="transaction-{{ item.id }}"
               data-transaction-row
+              data-date="{{ item.transaction_date|date:'Y-m-d' }}"
+              data-merchant="{{ item.description }}"
+              data-category="{{ item.custom_category_id|default_if_none:'none' }}"
+              data-category-name="{{ item.custom_category|default:'Uncategorised' }}"
+              data-amount="{{ item.amount_minor|unlocalize }}"
               {% if item.included %}
                 data-export-row
                 data-export-date="{{ item.transaction_date|date:'d.m.Y' }}"
@@ -108,6 +138,7 @@
             <tr><td colspan="5" class="empty-row">No expenses were imported for this month.</td></tr>
           {% endfor %}
           <tr data-excluded-empty hidden><td colspan="5" class="empty-row">All transactions are excluded. Show excluded transactions to review them.</td></tr>
+          <tr data-filter-empty hidden><td colspan="5" class="empty-row">No transactions match your filters.</td></tr>
         </tbody>
       </table>
     </div>

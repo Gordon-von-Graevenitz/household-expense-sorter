@@ -67,6 +67,15 @@ h2 { font-size: 22px; letter-spacing: -.025em; }
 .replace-import { position: relative; }
 .replace-import > summary, .clear-import-button, .copy-sheets-button, .excluded-toggle-button { min-height: 34px; display: inline-flex; align-items: center; border: 1px solid var(--line-strong); border-radius: 8px; padding: 6px 10px; color: var(--text); background: var(--surface); font-size: 12px; cursor: pointer; }
 .excluded-toggle-button:disabled { opacity: .5; cursor: not-allowed; }
+.transaction-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px 16px; }
+.transaction-filters label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 12px; }
+.transaction-filters input, .transaction-filters select { width: 100%; min-width: 0; padding: 7px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--text); }
+.filter-ranges, .filter-footer { grid-column: 1 / -1; }
+.filter-ranges summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.filter-range-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 8px; }
+.filter-footer { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; }
+.filter-footer button { border: 1px solid var(--line-strong); border-radius: 8px; padding: 6px 10px; background: var(--surface); color: var(--text); cursor: pointer; }
+@media (max-width: 480px) { .transaction-filters { grid-template-columns: 1fr; } }
 .replace-import > summary { list-style: none; }
 .replace-import > summary::-webkit-details-marker { display: none; }
 .replace-import[open] { width: min(420px, 100%); }

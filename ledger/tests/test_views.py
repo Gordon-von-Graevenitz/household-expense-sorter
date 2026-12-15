@@ -91,6 +91,11 @@ def test_google_sheets_export_data_contains_only_included_rows(client):
     assert 'aria-controls="partner-A-transactions"' in content
     assert 'class="excluded-row"' in content
     assert 'data-excluded-empty' in content
+    assert 'data-transaction-filters="partner-A-transactions"' in content
+    assert 'data-date="2026-07-03"' in content
+    assert 'data-amount="2000"' in content
+    assert 'data-amount="3000"' in content
+    assert 'data-category="none"' in content
 
 
 def test_custom_category_rule_applies_only_on_future_imports(client):
