@@ -60,7 +60,9 @@
       </details>
       <div class="filter-footer"><span data-filter-count role="status" aria-live="polite"></span><button type="button" data-reset-filters>Reset filters</button></div>
     </div>
-    <div class="transaction-scroll">
+    <div class="transaction-scroll" id="partner-{{ partner }}-scroll" tabindex="0"
+         role="region" aria-label="{{ partner_name }}'s transaction list"
+         data-scroll-scope="{{ request.user.pk }}:{{ household.pk }}:{{ month_value }}:{{ currency }}">
       <table class="transaction-table" id="partner-{{ partner }}-transactions">
         <thead>
           <tr><th>Date</th><th>Merchant</th><th>Category</th><th class="number">Amount</th><th><span class="sr-only">Actions</span></th></tr>

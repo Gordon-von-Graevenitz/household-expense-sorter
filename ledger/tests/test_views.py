@@ -96,6 +96,9 @@ def test_google_sheets_export_data_contains_only_included_rows(client):
     assert 'data-amount="2000"' in content
     assert 'data-amount="3000"' in content
     assert 'data-category="none"' in content
+    assert 'id="partner-A-scroll" tabindex="0"' in content
+    assert 'role="region"' in content
+    assert 'data-scroll-scope=' in content
 
 
 def test_custom_category_rule_applies_only_on_future_imports(client):
