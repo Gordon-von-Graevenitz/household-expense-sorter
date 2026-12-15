@@ -72,6 +72,66 @@ test('transaction action menus dismiss on outside click and Escape but not insid
   assert.equal(focused, true);
 });
 
+test('floating action menu opens above a bottom-edge row and closes when scrolled out', () => {
+  let rect = { top: 470, bottom: 500, left: 570, right: 600, width: 30, height: 30 };
+  let open = false;
+  const events = {};
+  const menu = {
+    offsetWidth: 190, offsetHeight: 90, style: {},
+    setAttribute(name, value) { this[name] = value; },
+    showPopover() { open = true; }, hidePopover() { open = false; },
+    matches: () => open,
+  };
+  const anchor = { getBoundingClientRect: () => rect };
+  const region = { getBoundingClientRect: () => ({ top: 100, bottom: 510, left: 0, right: 620 }), querySelector: () => ({ getBoundingClientRect: () => ({ bottom: 140 }) }) };
+  const details = { open: true, querySelector: selector => selector === 'summary' ? anchor : menu, closest: () => region, addEventListener(_event, cb) { this.toggle = cb; } };
+  const document = {
+    addEventListener(event, callback) { if (event === 'DOMContentLoaded') callback(); },
+    querySelector: () => null,
+    querySelectorAll: selector => selector === '.row-actions' ? [details] : [],
+  };
+  const window = { innerWidth: 640, innerHeight: 530, addEventListener(event, cb) { events[event] = cb; } };
+  vm.runInNewContext(script, { document, window, sessionStorage: { getItem: () => null } });
+  details.toggle();
+  assert.equal(menu.popover, 'manual');
+  assert.equal(open, true);
+  assert.equal(menu.style.top, '376px');
+  assert.equal(menu.style.left, '410px');
+  rect = { ...rect, top: 110, bottom: 140 };
+  events.scroll();
+  assert.equal(details.open, false);
+  assert.equal(open, false);
+});
+
+test('transaction edits save and restore both independent scroll positions', () => {
+  const storage = new Map();
+  const a = { id: 'partner-A-scroll', dataset: { scrollScope: '1:1:2026-07:EUR' }, scrollTop: 320, scrollLeft: 22, getBoundingClientRect: () => ({ top: 100 }), contains: () => true };
+  const b = { id: 'partner-B-scroll', dataset: { scrollScope: '1:1:2026-07:EUR' }, scrollTop: 175, scrollLeft: 11, contains: () => false };
+  const row = { id: 'transaction-1', hidden: false, closest: () => a, getBoundingClientRect: () => ({ top: 150 }) };
+  const form = { closest: () => row, addEventListener(_event, callback) { this.submit = callback; } };
+  let pageScroll = 75;
+  const document = {
+    addEventListener(event, callback) { if (event === 'DOMContentLoaded') callback(); },
+    querySelector: () => null,
+    querySelectorAll: selector => selector === '.transaction-scroll' ? [a, b] : selector === 'form[data-preserve-scroll]' ? [form] : [],
+    getElementById: id => [a, b, row].find(element => element.id === id),
+  };
+  const window = { scrollY: pageScroll, scrollTo(_x, y) { pageScroll = y; } };
+  const run = () => vm.runInNewContext(script, { document, window, requestAnimationFrame: callback => callback(), sessionStorage: {
+    getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key),
+  } });
+  run();
+  form.submit();
+  a.scrollTop = a.scrollLeft = b.scrollTop = b.scrollLeft = pageScroll = 0;
+  run();
+  assert.deepEqual([a.scrollTop, a.scrollLeft, b.scrollTop, b.scrollLeft, pageScroll], [320, 22, 175, 11, 75]);
+  form.submit();
+  b.dataset.scrollScope = '1:1:2026-08:EUR';
+  b.scrollTop = b.scrollLeft = 0;
+  run();
+  assert.deepEqual([b.scrollTop, b.scrollLeft], [0, 0]);
+});
+
 test('each panel toggles only its own excluded rows and preserves included export rows', () => {
   const [a, b] = render([[2, 1], [1, 2]]);
   assert.equal(a.button.textContent, 'Hide excluded (2)');

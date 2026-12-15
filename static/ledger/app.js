@@ -103,7 +103,20 @@ document.addEventListener("DOMContentLoaded", () => {
       const saved = JSON.parse(savedTransactionScroll);
       requestAnimationFrame(() => requestAnimationFrame(() => {
         const row = document.getElementById(saved.rowId);
-        if (row && !row.hidden && Number.isFinite(saved.rowTop)) {
+        if (Array.isArray(saved.panels)) {
+          let restored = false;
+          for (const panel of saved.panels) {
+            const container = document.getElementById(panel.id);
+            if (!container || container.dataset.scrollScope !== panel.scope) continue;
+            restored = true;
+            container.scrollTop = panel.top;
+            container.scrollLeft = panel.left;
+            if (row && !row.hidden && container.contains(row) && Number.isFinite(saved.rowOffset)) {
+              container.scrollTop += row.getBoundingClientRect().top - container.getBoundingClientRect().top - saved.rowOffset;
+            }
+          }
+          if (restored && Number.isFinite(saved.scrollY)) window.scrollTo(0, saved.scrollY);
+        } else if (row && !row.hidden && Number.isFinite(saved.rowTop)) {
           window.scrollBy(0, row.getBoundingClientRect().top - saved.rowTop);
         } else if (Number.isFinite(saved.scrollY)) {
           window.scrollTo(0, saved.scrollY);
@@ -164,13 +177,71 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("form[data-preserve-scroll]").forEach((form) => {
     form.addEventListener("submit", () => {
       const row = form.closest("[data-transaction-row]");
+      const container = row?.closest(".transaction-scroll");
       sessionStorage.setItem(transactionScrollKey, JSON.stringify({
         rowId: row?.id,
         rowTop: row?.getBoundingClientRect().top,
+        rowOffset: container ? row.getBoundingClientRect().top - container.getBoundingClientRect().top : null,
         scrollY: window.scrollY,
+        panels: [...document.querySelectorAll(".transaction-scroll")].map(panel => ({
+          id: panel.id, scope: panel.dataset.scrollScope, top: panel.scrollTop, left: panel.scrollLeft,
+        })),
       }));
     });
   });
+
+  // Category editors expand in place; action menus float in the browser's top layer.
+  document.querySelectorAll(".transaction-scroll .category-editor").forEach((details) => {
+    details.addEventListener("toggle", () => {
+      if (details.open) details.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+  });
+  const floatingMenus = [];
+  document.querySelectorAll(".row-actions").forEach((details) => {
+    const menu = details.querySelector(".action-menu");
+    const anchor = details.querySelector("summary");
+    if (!menu?.showPopover || !anchor) return;
+    menu.setAttribute("popover", "manual");
+    const position = () => {
+      if (!details.open || !menu.matches(":popover-open")) return;
+      const rect = anchor.getBoundingClientRect();
+      const region = details.closest(".transaction-scroll");
+      const bounds = region?.getBoundingClientRect();
+      const header = region?.querySelector("thead")?.getBoundingClientRect();
+      const minTop = Math.max(0, bounds?.top ?? 0, header?.bottom ?? 0);
+      const maxBottom = Math.min(window.innerHeight, bounds?.bottom ?? window.innerHeight);
+      const minLeft = Math.max(0, bounds?.left ?? 0);
+      const maxRight = Math.min(window.innerWidth, bounds?.right ?? window.innerWidth);
+      if (!rect.width || !rect.height || rect.bottom <= minTop || rect.top >= maxBottom || rect.right <= minLeft || rect.left >= maxRight) {
+        details.open = false;
+        menu.hidePopover();
+        return;
+      }
+      const gap = 4;
+      const margin = 8;
+      const width = menu.offsetWidth;
+      const height = menu.offsetHeight;
+      const left = Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin));
+      const below = rect.bottom + gap;
+      const above = rect.top - height - gap;
+      const preferredTop = below + height <= window.innerHeight - margin ? below : above;
+      const top = Math.max(margin, Math.min(preferredTop, window.innerHeight - height - margin));
+      menu.style.left = `${left}px`;
+      menu.style.top = `${top}px`;
+    };
+    details.addEventListener("toggle", () => {
+      if (details.open) {
+        if (!menu.matches(":popover-open")) menu.showPopover();
+        position();
+      } else if (menu.matches(":popover-open")) menu.hidePopover();
+    });
+    floatingMenus.push(position);
+  });
+  if (floatingMenus.length) {
+    const reposition = () => floatingMenus.forEach(position => position());
+    window.addEventListener("scroll", reposition, { capture: true, passive: true });
+    window.addEventListener("resize", reposition);
+  }
 
   const cleanSpreadsheetCell = (value) => String(value ?? "").replace(/[\t\r\n]+/g, " ").trim();
 
