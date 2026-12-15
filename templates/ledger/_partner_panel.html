@@ -14,6 +14,12 @@
       <small>{{ batch.currency }} · {{ batch.row_count }} rows</small>
     </div>
     <div class="import-toolbar">
+      <button class="excluded-toggle-button" type="button" hidden
+              data-excluded-toggle="partner-{{ partner }}-transactions"
+              data-visibility-scope="{{ request.user.pk }}:{{ household.pk }}:{{ month_value }}:{{ currency }}"
+              aria-controls="partner-{{ partner }}-transactions"
+              aria-label="Hide excluded transactions for {{ partner_name }}"
+              data-partner-name="{{ partner_name }}">Hide excluded</button>
       <div class="copy-sheets-control">
         <button class="copy-sheets-button" type="button" data-copy-table="partner-{{ partner }}-transactions">Copy for Google Sheets</button>
         <span class="copy-sheets-status" role="status" aria-live="polite"></span>
@@ -101,6 +107,7 @@
           {% empty %}
             <tr><td colspan="5" class="empty-row">No expenses were imported for this month.</td></tr>
           {% endfor %}
+          <tr data-excluded-empty hidden><td colspan="5" class="empty-row">All transactions are excluded. Show excluded transactions to review them.</td></tr>
         </tbody>
       </table>
     </div>

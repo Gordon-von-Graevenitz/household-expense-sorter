@@ -87,6 +87,10 @@ def test_google_sheets_export_data_contains_only_included_rows(client):
     assert 'data-export-amount="20.00"' in content
     assert f'id="transaction-{excluded.id}"' in content
     assert content.count("data-preserve-scroll") == 4
+    assert 'data-excluded-toggle="partner-A-transactions"' in content
+    assert 'aria-controls="partner-A-transactions"' in content
+    assert 'class="excluded-row"' in content
+    assert 'data-excluded-empty' in content
 
 
 def test_custom_category_rule_applies_only_on_future_imports(client):
